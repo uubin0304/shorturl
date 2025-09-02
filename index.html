@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyShort - 단축 URL 서비스</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 2.5em;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .url-form {
+            margin-bottom: 30px;
+        }
+
+        .url-input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e1e5e9;
+            border-radius: 50px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+            margin-bottom: 15px;
+        }
+
+        .url-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .shorten-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .shorten-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .shorten-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .short-url {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #e1e5e9;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            word-break: break-all;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .copy-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 10px;
+            flex-shrink: 0;
+        }
+
+        .copy-btn:hover {
+            background: #218838;
+        }
+
+        .copy-btn.copied {
+            background: #6c757d;
+        }
+
+        .stats {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .stats h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .url-list {
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: left;
+        }
+
+        .url-item {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #e1e5e9;
+        }
+
+        .url-item .original {
+            font-size: 12px;
+            color: #666;
+            word-break: break-all;
+            margin-bottom: 5px;
+        }
+
+        .url-item .short {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .url-item .clicks {
+            font-size: 12px;
+            color: #28a745;
+            float: right;
+        }
+
+        .error {
+            color: #dc3545;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .logo {
+                font-size: 2em;
+            }
+            
+            .short-url {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .copy-btn {
+                margin-left: 0;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">MyShort</div>
+        <div class="subtitle">긴 URL을 짧고 깔끔하게 만들어보세요</div>
+        
+        <div class="url-form">
+            <input type="url" class="url-input" id="urlInput" placeholder="단축할 URL을 입력하세요 (예: https://example.com)">
+            <button class="shorten-btn" id="shortenBtn">단축 URL 만들기</button>
+            <div class="error" id="errorMsg"></div>
+        </div>
+
+        <div class="result" id="result">
+            <h3>단축 URL이 생성되었습니다! 🎉</h3>
+            <div class="short-url">
+                <span id="shortUrl"></span>
+                <button class="copy-btn" id="copyBtn">복사</button>
+            </div>
+            <p>이 링크를 클릭하면 원본 URL로 이동합니다</p>
+        </div>
+
+        <div class="stats">
+            <h3>생성된 단축 URL 목록</h3>
+            <div class="url-list" id="urlList">
+                <p style="text-align: center; color: #999;">아직 생성된 단축 URL이 없습니다</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class URLShortener {
+            constructor() {
+                this.urls = this.loadFromStorage();
+                this.baseUrl = window.location.origin + window.location.pathname;
+                this.initEventListeners();
+                this.renderUrlList();
+                this.handleRedirect();
+            }
+
+            initEventListeners() {
+                document.getElementById('shortenBtn').addEventListener('click', () => this.shortenUrl());
+                document.getElementById('urlInput').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.shortenUrl();
+                });
+                document.getElementById('copyBtn').addEventListener('click', () => this.copyToClipboard());
+            }
+
+            generateShortCode(length = 6) {
+                const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+                let result = '';
+                for (let i = 0; i < length; i++) {
+                    result += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return result;
+            }
+
+            isValidUrl(string) {
+                try {
+                    const url = new URL(string);
+                    return url.protocol === 'http:' || url.protocol === 'https:';
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            shortenUrl() {
+                const urlInput = document.getElementById('urlInput');
+                const errorMsg = document.getElementById('errorMsg');
+                const shortenBtn = document.getElementById('shortenBtn');
+                const originalUrl = urlInput.value.trim();
+
+                // 에러 메시지 초기화
+                errorMsg.textContent = '';
+
+                // URL 유효성 검사
+                if (!originalUrl) {
+                    errorMsg.textContent = 'URL을 입력해주세요.';
+                    return;
+                }
+
+                if (!this.isValidUrl(originalUrl)) {
+                    errorMsg.textContent = '올바른 URL 형식이 아닙니다. (예: https://example.com)';
+                    return;
+                }
+
+                // 버튼 비활성화
+                shortenBtn.disabled = true;
+                shortenBtn.textContent = '생성 중...';
+
+                // 짧은 코드 생성 (중복 방지)
+                let shortCode;
+                do {
+                    shortCode = this.generateShortCode();
+                } while (this.urls[shortCode]);
+
+                // URL 정보 저장
+                const urlData = {
+                    original: originalUrl,
+                    short: shortCode,
+                    clicks: 0,
+                    created: new Date().toISOString()
+                };
+
+                this.urls[shortCode] = urlData;
+                this.saveToStorage();
+
+                // 결과 표시
+                this.showResult(shortCode);
+                this.renderUrlList();
+
+                // 입력 필드 초기화
+                urlInput.value = '';
+
+                // 버튼 활성화
+                shortenBtn.disabled = false;
+                shortenBtn.textContent = '단축 URL 만들기';
+            }
+
+            showResult(shortCode) {
+                const result = document.getElementById('result');
+                const shortUrl = document.getElementById('shortUrl');
+                const fullShortUrl = `${this.baseUrl}?s=${shortCode}`;
+                
+                shortUrl.textContent = fullShortUrl;
+                result.classList.add('show');
+
+                // 스크롤 효과
+                result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            async copyToClipboard() {
+                const shortUrl = document.getElementById('shortUrl').textContent;
+                const copyBtn = document.getElementById('copyBtn');
+                
+                try {
+                    await navigator.clipboard.writeText(shortUrl);
+                    copyBtn.textContent = '복사됨!';
+                    copyBtn.classList.add('copied');
+                    
+                    setTimeout(() => {
+                        copyBtn.textContent = '복사';
+                        copyBtn.classList.remove('copied');
+                    }, 2000);
+                } catch (err) {
+                    // 클립보드 API가 지원되지 않는 경우
+                    const textArea = document.createElement('textarea');
+                    textArea.value = shortUrl;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    
+                    copyBtn.textContent = '복사됨!';
+                    setTimeout(() => {
+                        copyBtn.textContent = '복사';
+                    }, 2000);
+                }
+            }
+
+            renderUrlList() {
+                const urlList = document.getElementById('urlList');
+                const urlEntries = Object.entries(this.urls)
+                    .sort(([,a], [,b]) => new Date(b.created) - new Date(a.created))
+                    .slice(0, 10); // 최신 10개만 표시
+
+                if (urlEntries.length === 0) {
+                    urlList.innerHTML = '<p style="text-align: center; color: #999;">아직 생성된 단축 URL이 없습니다</p>';
+                    return;
+                }
+
+                urlList.innerHTML = urlEntries.map(([shortCode, data]) => `
+                    <div class="url-item">
+                        <div class="clicks">${data.clicks} 클릭</div>
+                        <div class="original">${this.truncateUrl(data.original, 50)}</div>
+                        <div class="short">
+                            <a href="?s=${shortCode}" target="_blank" style="text-decoration: none; color: inherit;">
+                                ${this.baseUrl}?s=${shortCode}
+                            </a>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            truncateUrl(url, maxLength) {
+                return url.length > maxLength ? url.substring(0, maxLength) + '...' : url;
+            }
+
+            handleRedirect() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const shortCode = urlParams.get('s');
+                
+                if (shortCode && this.urls[shortCode]) {
+                    // 클릭 수 증가
+                    this.urls[shortCode].clicks++;
+                    this.saveToStorage();
+                    
+                    // 원본 URL로 리다이렉트
+                    window.location.href = this.urls[shortCode].original;
+                    return;
+                }
+                
+                if (shortCode) {
+                    // 존재하지 않는 단축 URL
+                    document.body.innerHTML = `
+                        <div style="text-align: center; margin-top: 100px; font-family: sans-serif;">
+                            <h1 style="color: #dc3545;">404 - 페이지를 찾을 수 없습니다</h1>
+                            <p style="margin: 20px 0;">요청하신 단축 URL이 존재하지 않거나 만료되었습니다.</p>
+                            <a href="${this.baseUrl}" style="color: #667eea; text-decoration: none; font-weight: bold;">홈페이지로 돌아가기</a>
+                        </div>
+                    `;
+                }
+            }
+
+            saveToStorage() {
+                localStorage.setItem('shortUrls', JSON.stringify(this.urls));
+            }
+
+            loadFromStorage() {
+                try {
+                    return JSON.parse(localStorage.getItem('shortUrls')) || {};
+                } catch (e) {
+                    return {};
+                }
+            }
+        }
+
+        // 페이지 로드시 URL 단축기 초기화
+        document.addEventListener('DOMContentLoaded', () => {
+            new URLShortener();
+        });
+    </script>
+</body>
+</html>
